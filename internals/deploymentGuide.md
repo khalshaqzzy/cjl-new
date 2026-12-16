@@ -1,7 +1,7 @@
 # CJ Laundry Deployment Guide
 
 Document status: Active  
-Last updated: 2026-06-09
+Last updated: 2026-12-16
 Scope: local setup, hosted rollout, rollback, backup, and restore for the Cloud-only WhatsApp runtime
 
 This is the canonical deployment guide after the WhatsApp migration phases were closed in repo terms. The application runtime is now:
@@ -89,6 +89,16 @@ Each hosted environment needs:
 - `/opt/cjl/<env>/shared`
 
 Bootstrap using `deploy/scripts/bootstrap-vm.sh`.
+
+Current production VM (since 2026-12-16):
+
+- GCP project `project-b2cd3028-e7a0-463a-b8a`, zone `asia-southeast2-a` (Jakarta)
+- instance `cjl-production`, `e2-standard-2` (2 vCPU, 8 GB RAM), 100 GB `pd-ssd` boot disk, Ubuntu 24.04 LTS, deletion protection on
+- static IP `cjl-production-ip` = `34.101.100.253`
+- firewall rule `cjl-production-allow-web` (tcp 80/443, udp 443) on network tag `cjl-production`; SSH uses the project `default-allow-ssh` rule
+- deploy user `cjl-production-deploy`
+
+The previous production VM (`34.21.185.75`) lived in a different GCP account and was retired by stopping its Compose stack and disabling its backup timers. See section 6.3.
 
 ## 4. GitHub Environments and Secrets
 
@@ -697,6 +707,33 @@ The R2 artifact is still a full-instance backup, but the live production restore
 Do not add `--oplogReplay` to the live `Use Backup` restore command. MongoDB tools reject `--oplogReplay` when namespace includes are specified. Use `--oplogReplay` only for isolated full-instance restore drills.
 
 Production deploy and `Use Backup` share the `production-runtime` concurrency group with cancellation disabled, so a restore and deploy cannot run at the same time.
+
+## 6.3 Production VM Migration
+
+Use this runbook to move production to a replacement VM. It was last executed on 2026-12-16 (`34.21.185.75` to `34.101.100.253`).
+
+Frozen rules:
+
+- reuse the existing `PRODUCTION_VM_*` secret names; never add new secret names for a VM swap
+- use a fresh deploy keypair per VM (`ssh-keygen -t ed25519 -C "github-actions-cjl-production-<date>"`)
+- verify `ssh-keyscan` fingerprints against `ssh-keygen -lf /etc/ssh/ssh_host_*_key.pub` read through an out-of-band channel (for example `gcloud compute ssh`) before saving `PRODUCTION_VM_SSH_KNOWN_HOSTS`
+- freeze writes on the old VM before the final backup so the restore is lossless
+
+Sequence:
+
+1. Provision the new VM, static IP, and web firewall rule (see section 3 for the current shape).
+2. Run `sudo bash deploy/scripts/bootstrap-vm.sh production cjl-production-deploy "<new public key>"` on the new VM.
+3. Update the `production` environment secrets: `PRODUCTION_VM_HOST`, `PRODUCTION_VM_USER`, `PRODUCTION_VM_SSH_PORT`, `PRODUCTION_VM_SSH_PRIVATE_KEY`, `PRODUCTION_VM_SSH_KNOWN_HOSTS`.
+4. Switch the `cjlaundry.com`, `admin.cjlaundry.com`, and `api.cjlaundry.com` A records to the new static IP (low TTL).
+5. Freeze the old VM: stop only `api`, `admin-web`, and `public-web` with the release's Compose project, and leave `mongo` running.
+6. Run a final backup on the old VM and confirm it is the newest object under `production/mongodb/success`:
+   `bash /opt/cjl/production/current/deploy/scripts/backup-mongo-r2.sh backup production /opt/cjl/production /opt/cjl/production/shared/runtime.env /opt/cjl/production/shared/backup.env pre-deploy none`
+7. Deploy to the new VM (merge to `main` or dispatch `Deploy Production`). The pre-deploy backup is skipped automatically because the empty database is below `BACKUP_MIN_CUSTOMERS=100`.
+8. Run `Use Backup` with `USE_LATEST_PRODUCTION_R2_BACKUP` and confirm the printed `backupName` is the step 6 archive.
+9. Verify `/ready` and the customer, order, and notification counts against the old VM.
+10. Retire the old VM: `docker compose down` its stack and disable `cjl-mongo-r2-backup@production.timer` and `cjl-mongo-r2-delayed-backup@production.timer`. Otherwise its stale daily backups become the newest R2 objects and a later `Use Backup` would restore old data.
+
+Smoke safety: production, staging, and `Use Backup` now pass the expected release SHA to `deploy/scripts/assert-ready-cloud.sh`. The readiness check fails (after retries) if the public API domain still serves another VM's release. This prevents a false-positive deploy while DNS still points at the old VM.
 
 ## 7. Staging Validation
 
