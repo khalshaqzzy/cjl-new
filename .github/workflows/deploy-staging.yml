@@ -162,7 +162,7 @@ jobs:
 
       - name: Validate Cloud readiness payload
         run: |
-          bash deploy/scripts/assert-ready-cloud.sh "https://$API_DOMAIN/ready" "cloud_api"
+          bash deploy/scripts/assert-ready-cloud.sh "https://$API_DOMAIN/ready" "cloud_api" "$RELEASE_SHA"
 
       - name: Rollback staging on failed smoke-check
         if: failure() && env.PREVIOUS_RELEASE != ''

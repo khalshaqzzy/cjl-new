@@ -216,7 +216,7 @@ jobs:
 
       - name: Validate Cloud readiness payload
         run: |
-          bash deploy/scripts/assert-ready-cloud.sh "https://$API_DOMAIN/ready" "cloud_api"
+          bash deploy/scripts/assert-ready-cloud.sh "https://$API_DOMAIN/ready" "cloud_api" "$RELEASE_SHA"
 
       - name: Schedule delayed MongoDB backup
         run: |

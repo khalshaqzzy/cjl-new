@@ -114,6 +114,15 @@ jobs:
             "bash '$REMOTE_BASE_DIR/releases/$RESTORE_TOOL_SHA/deploy/scripts/backup-mongo-r2.sh' \
              restore-latest '$APP_ENV' '$REMOTE_BASE_DIR' '$REMOTE_RUNTIME_ENV' '$REMOTE_BACKUP_ENV'"
 
+      - name: Capture current production release
+        run: |
+          CURRENT_RELEASE_SHA=$(ssh -p "$REMOTE_PORT" "$REMOTE_USER@$REMOTE_HOST" "cat '$REMOTE_BASE_DIR/current_release'")
+          if [[ -z "${CURRENT_RELEASE_SHA// }" ]]; then
+            echo "Target VM has no current_release; run Deploy Production first." >&2
+            exit 1
+          fi
+          echo "CURRENT_RELEASE_SHA=$CURRENT_RELEASE_SHA" >> "$GITHUB_ENV"
+
       - name: Smoke-check production after restore
         run: |
           bash deploy/scripts/smoke-check.sh \
@@ -124,5 +133,5 @@ jobs:
 
       - name: Validate Cloud readiness payload after restore
         run: |
-          bash deploy/scripts/assert-ready-cloud.sh "https://$API_DOMAIN/ready" "cloud_api"
+          bash deploy/scripts/assert-ready-cloud.sh "https://$API_DOMAIN/ready" "cloud_api" "$CURRENT_RELEASE_SHA"
 
