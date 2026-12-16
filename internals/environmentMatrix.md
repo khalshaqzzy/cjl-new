@@ -1,14 +1,14 @@
 # Environment Matrix
 
 Document status: Active  
-Last updated: 2026-06-09
+Last updated: 2026-12-16
 Purpose: runtime, validation, deploy, backup, and restore topology snapshot after production Use Backup restore support
 
 | Environment | Public web | Admin web | API | Runtime target | Build location | Data store |
 | --- | --- | --- | --- | --- | --- | --- |
 | `local` | `http://localhost:3000` | `http://localhost:3001` | `http://localhost:4000` | local machine | local machine | local MongoDB single-node replica set |
 | `staging` | `https://staging.cjlaundry.com` | `https://admin-staging.cjlaundry.com` | `https://api-staging.cjlaundry.com` | one GCP VM | built on staging VM | MongoDB container single-node replica set on staging VM |
-| `production` | `https://cjlaundry.com` | `https://admin.cjlaundry.com` | `https://api.cjlaundry.com` | one GCP VM | built on production VM | MongoDB container single-node replica set on production VM |
+| `production` | `https://cjlaundry.com` | `https://admin.cjlaundry.com` | `https://api.cjlaundry.com` | one GCP VM (`cjl-production`, asia-southeast2-a, `34.101.100.253`) | built on production VM | MongoDB container single-node replica set on production VM |
 
 ## Local Workspace Runtime
 

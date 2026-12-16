@@ -62,6 +62,7 @@ for (const file of [
     "WHATSAPP_WEBHOOK_PATH=/v1/webhooks/meta/whatsapp",
     "Validate Cloud WhatsApp secrets",
     "assert-ready-cloud.sh",
+    '"cloud_api" "$RELEASE_SHA"',
   ]) {
     assertIncludes(content, required, file)
   }
@@ -128,6 +129,7 @@ for (const file of [
     "restore-latest",
     "smoke-check.sh",
     "assert-ready-cloud.sh",
+    '"cloud_api" "$CURRENT_RELEASE_SHA"',
   ]) {
     assertIncludes(useBackupWorkflow, required, ".github/workflows/use-backup.yml")
   }

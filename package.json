@@ -16,7 +16,10 @@
     },
     "autoprefixer": {
       "postcss": "8.5.26"
-    }
+    },
+    "qs": "6.16.3",
+    "basic-ftp": "6.2.6",
+    "unzipper": "0.12.5"
   },
   "scripts": {
     "build": "npm run build --workspace @cjl/contracts && npm run build --workspace @cjl/api && npm run build --workspace @cjl/admin-web && npm run build --workspace @cjl/public-web",
@@ -47,7 +50,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.39.4",
-    "@next/eslint-plugin-next": "16.3.3",
+    "@next/eslint-plugin-next": "16.5.2",
     "@playwright/test": "^1.58.2",
     "cookie-signature": "^1.2.2",
     "eslint": "^9.39.4",
