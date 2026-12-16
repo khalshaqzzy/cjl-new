@@ -158,6 +158,8 @@ test("admin and public frontends stay fully integrated through the backend", asy
   await expect(page).toHaveURL(/\/admin$/)
 
   await page.goto("http://127.0.0.1:3101/admin/settings")
+  // The settings load replaces admin contacts when it resolves, so wait for it before editing.
+  await expect(page.getByText("Memuat pengaturan...")).toBeHidden({ timeout: 60_000 })
   await page.getByTestId("settings-add-admin-contact").click()
   await page.getByTestId("settings-admin-contact-phone-1").fill(primaryAdminPhone)
   await page.getByTestId("settings-admin-contact-primary-1").click()
