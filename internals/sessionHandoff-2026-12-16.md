@@ -12,7 +12,16 @@ Purpose: repo and infrastructure snapshot after migrating production to a new GC
   - firewall rule `cjl-production-allow-web` on tag `cjl-production`
   - deploy user `cjl-production-deploy` with a new key `github-actions-cjl-production-2026-12-16`
 - `PRODUCTION_VM_HOST`, `PRODUCTION_VM_USER`, `PRODUCTION_VM_SSH_PORT`, `PRODUCTION_VM_SSH_PRIVATE_KEY`, and `PRODUCTION_VM_SSH_KNOWN_HOSTS` were rotated to the new VM. No secret names changed.
-- Data moved through the existing R2 path: freeze old API, final backup on the old VM, deploy the new VM, then `Use Backup`.
+- Data moved through the existing R2 path (2026-12-16 UTC):
+  - 01:44:47 old VM `api`, `admin-web`, and `public-web` stopped (writes frozen)
+  - 01:45:04 final backup `20261216T014504Z_production_pre-deploy_cccab9f43d0605bf72340e24346b0aa8d1febc41_none.archive.gz` (404 MiB) uploaded to R2
+  - old VM backup timers disabled right after
+  - `Deploy Production` dispatched with `git_ref=main` (`cccab9f`, the same code that was live) to the new VM; the pre-deploy backup was skipped (0 customers)
+  - `Use Backup` restored that exact archive; post-restore collection counts matched the frozen old VM (1006 customers, 10433 orders, 22035 notifications, 29386 WhatsApp messages); only `sessions` differed (TTL expiry)
+- PR #7 (`ci/production-vm-migration-2026-12`) then merged to `main` and redeployed through the normal CI path.
+- Dependency security upgrade in the same PR, required to pass `npm run audit:prod` against advisories published after the August release:
+  - `mongodb` 6 to 7.10, `connect-mongo` 5 to 6, `zod` 3 to 4.6.7, `next` 16.3.3 to 16.5.2 (with `@next/eslint-plugin-next`), `express` ^4.22.3, `morgan` ^1.12.1, and root override `qs` 6.16.3
+  - MongoDB driver 7 dropped the GridFS top-level `contentType` option. New WhatsApp media uploads store it in `metadata.contentType`, and reads fall back to the legacy top-level field for files uploaded before this release.
 - The old production VM (`34.21.185.75`, different GCP account) has its stack stopped and backup timers disabled. Deleting it is left to the account owner.
 - `deploy/scripts/assert-ready-cloud.sh` accepts an optional expected release SHA, retries (12 x 5s by default), and is wired into Deploy Production, Deploy Staging, and Use Backup. Smoke now fails if DNS still serves another VM's release.
 - `internals/deploymentGuide.md` section 6.3 is the canonical VM migration runbook.

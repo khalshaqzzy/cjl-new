@@ -1,5 +1,5 @@
 import crypto from "node:crypto"
-import { GridFSBucket, MongoServerError, ObjectId } from "mongodb"
+import { GridFSBucket, MongoServerError, ObjectId, type GridFSFile } from "mongodb"
 import type { Readable } from "node:stream"
 import { NotFoundError, ValidationError } from "../errors.js"
 import { getDatabase } from "../db.js"
@@ -252,6 +252,18 @@ const resolveMediaDownloadMetadata = async (providerMediaId: string) => {
   }
 }
 
+// MongoDB driver 7 removed the top-level GridFS `contentType` option, so new uploads store it in
+// `metadata.contentType`. Files written by earlier releases still carry the legacy top-level field.
+const readGridFsContentType = (file: GridFSFile) => {
+  const metadataContentType = file.metadata?.contentType
+  if (typeof metadataContentType === "string" && metadataContentType) {
+    return metadataContentType
+  }
+
+  const legacyContentType = (file as GridFSFile & { contentType?: unknown }).contentType
+  return typeof legacyContentType === "string" && legacyContentType ? legacyContentType : undefined
+}
+
 const uploadBufferToGridFs = async ({
   providerMessageId,
   providerMediaId,
@@ -267,10 +279,10 @@ const uploadBufferToGridFs = async ({
 }) =>
   new Promise<string>((resolve, reject) => {
     const upload = getMediaBucket().openUploadStream(filename, {
-      contentType,
       metadata: {
         providerMessageId,
         providerMediaId,
+        ...(contentType ? { contentType } : {}),
       },
     })
 
@@ -666,7 +678,7 @@ export const openStoredWhatsappMedia = async (
     stream: getMediaBucket().openDownloadStream(fileId),
     filename: file.filename,
     contentType:
-      (typeof file.contentType === "string" && file.contentType) ||
+      readGridFsContentType(file) ||
       message.mediaMimeType ||
       "application/octet-stream",
     length: file.length,
